@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none">
+  <rect width="1200" height="630" fill="#09090B" />
+  <circle cx="240" cy="160" r="220" fill="#6366F1" fill-opacity="0.12" />
+  <circle cx="980" cy="480" r="240" fill="#A855F7" fill-opacity="0.12" />
+  <g transform="translate(120, 215)">
+    <rect width="140" height="140" rx="34" fill="#18181B" stroke="#27272A" stroke-width="3" />
+    <path
+      d="M70 30L106 50V90L70 110L34 90V50L70 30Z"
+      fill="#09090B"
+      stroke="#6366F1"
+      stroke-width="4.5"
+      stroke-linejoin="round"
+    />
+    <path d="M70 30V70M70 70L106 50M70 70L34 50M70 70V110" stroke="#818CF8" stroke-width="3.5" />
+    <circle cx="70" cy="30" r="7" fill="#22D3EE" />
+    <circle cx="106" cy="90" r="7" fill="#A855F7" />
+    <circle cx="34" cy="90" r="7" fill="#10B981" />
+    <circle cx="70" cy="70" r="8" fill="#F8FAFC" />
+  </g>
+  <text x="300" y="275" fill="#FAFAFA" font-family="system-ui, -apple-system, sans-serif" font-size="68" font-weight="800">
+    MainSiteCraft
+  </text>
+  <text x="300" y="335" fill="#A1A1AA" font-family="system-ui, -apple-system, sans-serif" font-size="30" font-weight="500">
+    Escritório de Agentes &amp; Painel Central — CRM · SocialCraft · Canal Dark
+  </text>
+</svg>
