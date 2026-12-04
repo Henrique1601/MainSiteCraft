@@ -15,8 +15,12 @@ async function fetchJsonWithTimeout(url: string, headers?: Record<string, string
 }
 
 export async function getCrmSummary(): Promise<SiteConnectorSummary> {
-  const baseUrl = process.env.PROSPECTOR_API_URL?.replace(/\/$/, "");
-  const webUrl = process.env.PROSPECTOR_WEB_URL || "https://github.com/Henrique1601/Prospector-crm";
+  const baseUrl =
+    process.env.PROSPECTOR_API_URL?.replace(/\/$/, "") ||
+    "https://api-prospector-henrique1601s-projects.vercel.app";
+  const webUrl =
+    process.env.PROSPECTOR_WEB_URL ||
+    "https://web-sigma-seven-fczm4c576k.vercel.app";
 
   if (baseUrl) {
     const headers = process.env.PROSPECTOR_API_KEY
@@ -68,8 +72,10 @@ export async function getCrmSummary(): Promise<SiteConnectorSummary> {
 }
 
 export async function getSocialCraftSummary(): Promise<SiteConnectorSummary> {
-  const baseUrl = process.env.SOCIALCRAFT_URL?.replace(/\/$/, "");
-  const webUrl = baseUrl || "https://github.com/Henrique1601/socialcraft";
+  const baseUrl =
+    process.env.SOCIALCRAFT_URL?.replace(/\/$/, "") ||
+    "https://socialcraft-eight.vercel.app";
+  const webUrl = baseUrl;
 
   if (baseUrl) {
     const data = await fetchJsonWithTimeout(`${baseUrl}/api/posts?limit=4`);

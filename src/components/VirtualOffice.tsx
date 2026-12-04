@@ -6,7 +6,7 @@ import type { AgentStation, WorkerJob } from "@/lib/schemas";
 interface VirtualOfficeProps {
   agents: AgentStation[];
   jobs: WorkerJob[];
-  onOpenModule: (module: "overview" | "dark" | "connectors") => void;
+  onOpenModule: (module: "overview" | "dark" | "crm" | "socialcraft") => void;
 }
 
 const STATUS_STYLES: Record<
@@ -43,8 +43,13 @@ function StationIcon({ system }: { system: AgentStation["system"] }) {
 }
 
 export function VirtualOffice({ agents, jobs, onOpenModule }: VirtualOfficeProps) {
-  const targetForSystem = (system: AgentStation["system"]) =>
-    system === "dark_channel" || system === "worker" ? "dark" : "connectors";
+  const targetForSystem = (
+    system: AgentStation["system"]
+  ): "dark" | "crm" | "socialcraft" => {
+    if (system === "crm") return "crm";
+    if (system === "socialcraft") return "socialcraft";
+    return "dark";
+  };
 
   return (
     <div className="space-y-6">

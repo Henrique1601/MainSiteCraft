@@ -1,14 +1,15 @@
 "use client";
 
-import { ExternalLink, Film, LayoutDashboard, Plug, Share2, Users } from "lucide-react";
+import { Film, LayoutDashboard, Share2, Users } from "lucide-react";
 import type {
   DarkVideoProject,
   SiteConnectorSummary,
   WorkerJob,
 } from "@/lib/schemas";
 import { DarkChannelStudio } from "./DarkChannelStudio";
+import { EmbeddedSiteWorkspace } from "./EmbeddedSiteWorkspace";
 
-export type SaasSection = "overview" | "dark" | "connectors";
+export type SaasSection = "overview" | "dark" | "crm" | "socialcraft";
 
 interface SaasDashboardProps {
   section: SaasSection;
@@ -19,7 +20,13 @@ interface SaasDashboardProps {
   onRefresh: () => Promise<void>;
 }
 
-function ConnectorCard({ site }: { site: SiteConnectorSummary }) {
+function ConnectorCard({
+  site,
+  onOpenInside,
+}: {
+  site: SiteConnectorSummary;
+  onOpenInside: () => void;
+}) {
   return (
     <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
       <div className="flex items-start justify-between gap-3">
@@ -36,16 +43,15 @@ function ConnectorCard({ site }: { site: SiteConnectorSummary }) {
               {site.source === "live" ? "Live API" : "Modo Demo"}
             </span>
           </div>
-          <p className="mt-0.5 font-mono text-xs text-zinc-500">{site.repo}</p>
+          <p className="mt-0.5 truncate text-xs text-zinc-500">{site.url}</p>
         </div>
-        <a
-          href={site.url}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-200 hover:border-indigo-500"
+        <button
+          type="button"
+          onClick={onOpenInside}
+          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-indigo-500/40 bg-indigo-500/10 px-3 py-1.5 text-xs font-medium text-indigo-300 hover:bg-indigo-500/20"
         >
-          Abrir <ExternalLink className="h-3 w-3" />
-        </a>
+          Abrir no painel →
+        </button>
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3">
@@ -91,7 +97,8 @@ export function SaasDashboard({
   const navItems: { id: SaasSection; label: string; icon: typeof LayoutDashboard }[] = [
     { id: "overview", label: "Visão Geral", icon: LayoutDashboard },
     { id: "dark", label: "Canal Dark", icon: Film },
-    { id: "connectors", label: "CRM & SocialCraft", icon: Plug },
+    { id: "crm", label: "Prospector CRM", icon: Users },
+    { id: "socialcraft", label: "SocialCraft", icon: Share2 },
   ];
 
   const pendingJobs = jobs.filter((j) => j.status === "pending").length;
@@ -156,7 +163,7 @@ export function SaasDashboard({
               </div>
               <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
                 <div className="flex items-center gap-2 text-xs text-zinc-400">
-                  <Plug className="h-4 w-4 text-emerald-400" />
+                  <Film className="h-4 w-4 text-emerald-400" />
                   Fila Worker PC
                 </div>
                 <p className="mt-2 text-2xl font-semibold text-zinc-100">{pendingJobs}</p>
@@ -165,8 +172,14 @@ export function SaasDashboard({
             </div>
 
             <div className="grid gap-4 xl:grid-cols-2">
-              <ConnectorCard site={connectors.crm} />
-              <ConnectorCard site={connectors.socialcraft} />
+              <ConnectorCard
+                site={connectors.crm}
+                onOpenInside={() => onSelectSection("crm")}
+              />
+              <ConnectorCard
+                site={connectors.socialcraft}
+                onOpenInside={() => onSelectSection("socialcraft")}
+              />
             </div>
           </>
         )}
@@ -175,20 +188,20 @@ export function SaasDashboard({
           <DarkChannelStudio videos={videos} jobs={jobs} onRefresh={onRefresh} />
         )}
 
-        {section === "connectors" && (
-          <div className="space-y-4">
-            <div className="grid gap-4 xl:grid-cols-2">
-              <ConnectorCard site={connectors.crm} />
-              <ConnectorCard site={connectors.socialcraft} />
-            </div>
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 text-xs text-zinc-400">
-              Para conectar dados reais em produção, preencha{" "}
-              <code className="text-zinc-200">PROSPECTOR_API_URL</code> e{" "}
-              <code className="text-zinc-200">SOCIALCRAFT_URL</code> no arquivo{" "}
-              <code className="text-zinc-200">.env.local</code> (baseado em{" "}
-              <code className="text-zinc-200">.env.example</code>).
-            </div>
-          </div>
+        {section === "crm" && (
+          <EmbeddedSiteWorkspace
+            site={connectors.crm}
+            itemNoun="lead"
+            defaultStatus="novo"
+          />
+        )}
+
+        {section === "socialcraft" && (
+          <EmbeddedSiteWorkspace
+            site={connectors.socialcraft}
+            itemNoun="post"
+            defaultStatus="rascunho"
+          />
         )}
       </div>
     </div>

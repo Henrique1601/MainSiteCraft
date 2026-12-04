@@ -34,8 +34,9 @@ yarn-error.log*
 .env*
 !.env.example
 
-# local runtime store
+# local runtime store & netlify build cache
 /data/
+/.netlify/
 
 # vercel
 .vercel
