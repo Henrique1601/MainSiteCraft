@@ -26,7 +26,7 @@ export function DarkChannelStudio({ videos, jobs, onRefresh }: DarkChannelStudio
   const [platform, setPlatform] = useState<DarkPlatform>("youtube_shorts");
   const [creating, setCreating] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [busyVideoId, setBusyVideoId] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
 
   async function copyText(id: string, text: string) {
     await navigator.clipboard.writeText(text);
@@ -51,27 +51,29 @@ export function DarkChannelStudio({ videos, jobs, onRefresh }: DarkChannelStudio
     }
   }
 
-  async function toggleSceneAsset(videoId: string, sceneId: string, current: boolean) {
-    setBusyVideoId(videoId);
+  async function uploadAsset(
+    videoId: string,
+    kind: "scene" | "music",
+    file: File,
+    sceneId?: string
+  ) {
+    const key = sceneId ?? `music-${videoId}`;
+    setBusyKey(key);
     try {
-      await fetch("/api/dark/videos", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: videoId,
-          sceneId,
-          assetUploaded: !current,
-          assetName: !current ? `${sceneId}.mp4` : "",
-        }),
-      });
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("videoId", videoId);
+      fd.append("kind", kind);
+      if (sceneId) fd.append("sceneId", sceneId);
+      await fetch("/api/dark/upload", { method: "POST", body: fd });
       await onRefresh();
     } finally {
-      setBusyVideoId(null);
+      setBusyKey(null);
     }
   }
 
   async function sendToWorker(videoId: string) {
-    setBusyVideoId(videoId);
+    setBusyKey(videoId);
     try {
       await fetch("/api/dark/videos", {
         method: "PATCH",
@@ -80,7 +82,7 @@ export function DarkChannelStudio({ videos, jobs, onRefresh }: DarkChannelStudio
       });
       await onRefresh();
     } finally {
-      setBusyVideoId(null);
+      setBusyKey(null);
     }
   }
 
@@ -158,7 +160,7 @@ export function DarkChannelStudio({ videos, jobs, onRefresh }: DarkChannelStudio
 
               <button
                 type="button"
-                disabled={busyVideoId === video.id || video.status === "worker_queued"}
+                disabled={busyKey === video.id || video.status === "worker_queued"}
                 onClick={() => sendToWorker(video.id)}
                 className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50"
               >
@@ -180,26 +182,45 @@ export function DarkChannelStudio({ videos, jobs, onRefresh }: DarkChannelStudio
                 </div>
 
                 <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-3">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-medium text-violet-300">
                       <Music className="h-3.5 w-3.5" />
                       Prompt de Música (Google Music)
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => copyText(`music-${video.id}`, video.musicPrompt)}
-                      className="inline-flex items-center gap-1 rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
-                    >
-                      {copiedId === `music-${video.id}` ? (
-                        <>
-                          <Check className="h-3 w-3 text-emerald-400" /> Copiado
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3 w-3" /> Copiar
-                        </>
-                      )}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => copyText(`music-${video.id}`, video.musicPrompt)}
+                        className="inline-flex items-center gap-1 rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+                      >
+                        {copiedId === `music-${video.id}` ? (
+                          <>
+                            <Check className="h-3 w-3 text-emerald-400" /> Copiado
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" /> Copiar
+                          </>
+                        )}
+                      </button>
+                      <label className="inline-flex cursor-pointer items-center gap-1 rounded bg-zinc-800 px-2 py-1 text-xs text-zinc-200 hover:bg-zinc-700">
+                        <Upload className="h-3 w-3" />
+                        {busyKey === `music-${video.id}`
+                          ? "Subindo..."
+                          : video.musicAssetName
+                            ? video.musicAssetName
+                            : "Subir MP3"}
+                        <input
+                          type="file"
+                          accept="audio/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) void uploadAsset(video.id, "music", f);
+                          }}
+                        />
+                      </label>
+                    </div>
                   </div>
                   <p className="mt-2 text-xs text-zinc-300">{video.musicPrompt}</p>
                 </div>
@@ -207,7 +228,7 @@ export function DarkChannelStudio({ videos, jobs, onRefresh }: DarkChannelStudio
 
               <div className="space-y-2">
                 <p className="text-xs font-medium uppercase text-zinc-400">
-                  Cenas para Google Flow (copie e marque após gerar)
+                  Cenas para Google Flow (copie e suba o .mp4 gerado)
                 </p>
                 {video.scenes.map((scene) => (
                   <div
@@ -234,20 +255,29 @@ export function DarkChannelStudio({ videos, jobs, onRefresh }: DarkChannelStudio
                             </>
                           )}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            toggleSceneAsset(video.id, scene.id, scene.assetUploaded)
-                          }
-                          className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs ${
+                        <label
+                          className={`inline-flex cursor-pointer items-center gap-1 rounded px-2 py-1 text-xs ${
                             scene.assetUploaded
                               ? "bg-emerald-500/20 text-emerald-300"
-                              : "bg-zinc-800 text-zinc-400 hover:text-zinc-200"
+                              : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
                           }`}
                         >
                           <Upload className="h-3 w-3" />
-                          {scene.assetUploaded ? "Clipe OK" : "Marcar Clipe"}
-                        </button>
+                          {busyKey === scene.id
+                            ? "Subindo..."
+                            : scene.assetUploaded
+                              ? scene.assetName || "Clipe OK"
+                              : "Subir MP4"}
+                          <input
+                            type="file"
+                            accept="video/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (f) void uploadAsset(video.id, "scene", f, scene.id);
+                            }}
+                          />
+                        </label>
                       </div>
                     </div>
                     <p className="mt-2 text-xs text-zinc-400">{scene.visualPromptForFlow}</p>

@@ -1,30 +1,46 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { isAuthorizedWorkerOrSession, SESSION_COOKIE_NAME } from "@/lib/auth";
 import { WorkerJobActionSchema } from "@/lib/schemas";
 import { readStore, writeStore } from "@/lib/store";
 
-function isAuthorizedWorker(request: Request): boolean {
-  const secret = process.env.WORKER_SECRET;
-  if (!secret) return true;
-  return request.headers.get("x-worker-secret") === secret;
-}
-
 export async function GET(request: Request) {
-  if (!isAuthorizedWorker(request)) {
+  const cookieStore = await cookies();
+  if (!isAuthorizedWorkerOrSession(request, cookieStore.get(SESSION_COOKIE_NAME)?.value)) {
     return NextResponse.json({ error: "Unauthorized worker" }, { status: 401 });
   }
+
   const { searchParams } = new URL(request.url);
   const status = searchParams.get("status");
 
   const store = await readStore();
-  const jobs = status
+  const filtered = status
     ? store.jobs.filter((j) => j.status === status)
     : store.jobs;
+
+  const jobs = filtered.map((job) => {
+    const video = store.videos.find((v) => v.id === job.videoId);
+    return {
+      ...job,
+      videoAssets: video
+        ? {
+            musicAssetUrl: video.musicAssetUrl,
+            scenes: video.scenes.map((s) => ({
+              sceneNumber: s.sceneNumber,
+              assetUrl: s.assetUrl,
+              assetName: s.assetName,
+            })),
+          }
+        : undefined,
+    };
+  });
 
   return NextResponse.json({ jobs });
 }
 
 export async function POST(request: Request) {
-  if (!isAuthorizedWorker(request)) {
+  const cookieStore = await cookies();
+  if (!isAuthorizedWorkerOrSession(request, cookieStore.get(SESSION_COOKIE_NAME)?.value)) {
     return NextResponse.json({ error: "Unauthorized worker" }, { status: 401 });
   }
 

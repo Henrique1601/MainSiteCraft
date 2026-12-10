@@ -1,15 +1,18 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { Pool } from "pg";
 import type {
   DarkPlatform,
   DarkScenePrompt,
   DarkVideoProject,
+  SiteItem,
   WorkerJob,
 } from "./schemas";
 
-interface StoreData {
+export interface StoreData {
   videos: DarkVideoProject[];
   jobs: WorkerJob[];
+  siteItems: SiteItem[];
 }
 
 const DATA_FILE = path.join(process.cwd(), "data", "mainsitecraft.json");
@@ -97,18 +100,74 @@ const INITIAL_STORE: StoreData = {
       updatedAt: new Date().toISOString(),
     },
   ],
+  siteItems: [],
 };
 
 let memoryFallback: StoreData | null = null;
+let pgPool: Pool | null = null;
+let pgInitialized = false;
+
+function getPool(): Pool | null {
+  const url = process.env.DATABASE_URL?.trim();
+  if (!url) return null;
+  if (!pgPool) {
+    pgPool = new Pool({
+      connectionString: url,
+      ssl: url.includes("localhost") ? false : { rejectUnauthorized: false },
+      max: 3,
+    });
+  }
+  return pgPool;
+}
+
+export function getStorageMode(): "postgres" | "local" {
+  return process.env.DATABASE_URL?.trim() ? "postgres" : "local";
+}
+
+async function ensurePgTable(pool: Pool): Promise<void> {
+  if (pgInitialized) return;
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS msc_state (
+      id TEXT PRIMARY KEY,
+      payload JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  pgInitialized = true;
+}
 
 export async function readStore(): Promise<StoreData> {
+  const pool = getPool();
+  if (pool) {
+    try {
+      await ensurePgTable(pool);
+      const res = await pool.query<{ payload: StoreData }>(
+        "SELECT payload FROM msc_state WHERE id = 'main'"
+      );
+      if (res.rows[0]?.payload) {
+        return {
+          ...res.rows[0].payload,
+          siteItems: res.rows[0].payload.siteItems ?? [],
+        };
+      }
+      await writeStore(INITIAL_STORE);
+      return structuredClone(INITIAL_STORE);
+    } catch {
+      // Fall through to file/memory if Postgres is temporarily unreachable
+    }
+  }
+
   if (memoryFallback) {
     return memoryFallback;
   }
   try {
     const raw = await fs.readFile(DATA_FILE, "utf-8");
-    const parsed = JSON.parse(raw) as StoreData;
-    return parsed;
+    const parsed = JSON.parse(raw) as Partial<StoreData>;
+    return {
+      videos: parsed.videos ?? INITIAL_STORE.videos,
+      jobs: parsed.jobs ?? INITIAL_STORE.jobs,
+      siteItems: parsed.siteItems ?? [],
+    };
   } catch {
     await writeStore(INITIAL_STORE);
     return structuredClone(INITIAL_STORE);
@@ -117,11 +176,28 @@ export async function readStore(): Promise<StoreData> {
 
 export async function writeStore(data: StoreData): Promise<void> {
   memoryFallback = data;
+
+  const pool = getPool();
+  if (pool) {
+    try {
+      await ensurePgTable(pool);
+      await pool.query(
+        `INSERT INTO msc_state (id, payload, updated_at)
+         VALUES ('main', $1::jsonb, NOW())
+         ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()`,
+        [JSON.stringify(data)]
+      );
+      return;
+    } catch {
+      // Fall back to file/memory
+    }
+  }
+
   try {
     await fs.mkdir(path.dirname(DATA_FILE), { recursive: true });
     await fs.writeFile(DATA_FILE, JSON.stringify(data, null, 2), "utf-8");
   } catch {
-    // Read-only filesystem fallback (e.g., serverless runtime): keep in memory
+    // Read-only serverless filesystem fallback
   }
 }
 

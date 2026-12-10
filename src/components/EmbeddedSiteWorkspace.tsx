@@ -8,31 +8,41 @@ interface EmbeddedSiteWorkspaceProps {
   site: SiteConnectorSummary;
   itemNoun: string;
   defaultStatus: string;
+  onRefresh: () => Promise<void>;
 }
 
 export function EmbeddedSiteWorkspace({
   site,
   itemNoun,
   defaultStatus,
+  onRefresh,
 }: EmbeddedSiteWorkspaceProps) {
   const [mode, setMode] = useState<"panel" | "iframe">("panel");
-  const [items, setItems] = useState(site.recentItems);
   const [title, setTitle] = useState("");
   const [meta, setMeta] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  function handleAddQuickItem(e: React.FormEvent) {
+  async function handleAddQuickItem(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim()) return;
-    setItems((prev) => [
-      {
-        title: title.trim(),
-        meta: meta.trim() || "Adicionado pelo MainSiteCraft",
-        status: defaultStatus,
-      },
-      ...prev,
-    ]);
-    setTitle("");
-    setMeta("");
+    setSaving(true);
+    try {
+      await fetch("/api/sites/items", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          site: site.id,
+          title: title.trim(),
+          meta: meta.trim(),
+          status: defaultStatus,
+        }),
+      });
+      setTitle("");
+      setMeta("");
+      await onRefresh();
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -144,10 +154,11 @@ export function EmbeddedSiteWorkspace({
             />
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
             >
               <Plus className="h-4 w-4" />
-              Adicionar
+              {saving ? "Salvando..." : "Salvar"}
             </button>
           </form>
 
@@ -155,7 +166,7 @@ export function EmbeddedSiteWorkspace({
             <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">
               Itens recentes — {site.name}
             </p>
-            {items.map((item, idx) => (
+            {site.recentItems.map((item, idx) => (
               <div
                 key={`${item.title}-${idx}`}
                 className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm"

@@ -1,14 +1,32 @@
 import { NextResponse } from "next/server";
+import { isAuthorizedSession, isPinEnabled } from "@/lib/auth";
 import { getCrmSummary, getSocialCraftSummary } from "@/lib/connectors";
 import type { AgentStation } from "@/lib/schemas";
-import { readStore } from "@/lib/store";
+import { getStorageMode, readStore } from "@/lib/store";
 
 export async function GET() {
+  if (!(await isAuthorizedSession())) {
+    return NextResponse.json(
+      { error: "PIN necessário", pinRequired: true },
+      { status: 401 }
+    );
+  }
+
   const [store, crm, socialcraft] = await Promise.all([
     readStore(),
     getCrmSummary(),
     getSocialCraftSummary(),
   ]);
+
+  const crmLocal = store.siteItems
+    .filter((i) => i.site === "crm")
+    .map((i) => ({ title: i.title, meta: i.meta, status: i.status }));
+  const socialLocal = store.siteItems
+    .filter((i) => i.site === "socialcraft")
+    .map((i) => ({ title: i.title, meta: i.meta, status: i.status }));
+
+  crm.recentItems = [...crmLocal, ...crm.recentItems].slice(0, 8);
+  socialcraft.recentItems = [...socialLocal, ...socialcraft.recentItems].slice(0, 8);
 
   const pendingJobs = store.jobs.filter((j) => j.status === "pending");
   const activeJob = store.jobs.find((j) => j.status === "claimed");
@@ -21,10 +39,9 @@ export async function GET() {
       role: "Prospecção B2B & Follow-ups",
       system: "crm",
       status: crm.source === "live" ? "working" : "idle",
-      currentTask:
-        crm.recentItems[0]?.title
-          ? `Acompanhando ${crm.recentItems[0].title}`
-          : "Monitorando funil de leads",
+      currentTask: crm.recentItems[0]?.title
+        ? `Acompanhando ${crm.recentItems[0].title}`
+        : "Monitorando funil de leads",
       progress: crm.source === "live" ? 80 : 45,
       lastPing: "agora",
     },
@@ -76,5 +93,7 @@ export async function GET() {
     connectors: { crm, socialcraft },
     darkVideos: store.videos,
     workerJobs: store.jobs,
+    storageMode: getStorageMode(),
+    pinEnabled: isPinEnabled(),
   });
 }

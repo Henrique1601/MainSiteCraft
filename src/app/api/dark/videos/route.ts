@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAuthorizedSession } from "@/lib/auth";
 import {
   CreateDarkVideoInputSchema,
   UpdateDarkVideoInputSchema,
@@ -8,11 +9,18 @@ import {
 import { buildGeneratedDarkAssets, readStore, writeStore } from "@/lib/store";
 
 export async function GET() {
+  if (!(await isAuthorizedSession())) {
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+  }
   const store = await readStore();
   return NextResponse.json({ videos: store.videos });
 }
 
 export async function POST(request: Request) {
+  if (!(await isAuthorizedSession())) {
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+  }
+
   const body = await request.json().catch(() => null);
   const parsed = CreateDarkVideoInputSchema.safeParse(body);
   if (!parsed.success) {
@@ -44,6 +52,10 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  if (!(await isAuthorizedSession())) {
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+  }
+
   const body = await request.json().catch(() => null);
   const parsed = UpdateDarkVideoInputSchema.safeParse(body);
   if (!parsed.success) {
@@ -64,6 +76,8 @@ export async function PATCH(request: Request) {
   if (input.hook !== undefined) video.hook = input.hook;
   if (input.script !== undefined) video.script = input.script;
   if (input.musicPrompt !== undefined) video.musicPrompt = input.musicPrompt;
+  if (input.musicAssetName !== undefined) video.musicAssetName = input.musicAssetName;
+  if (input.musicAssetUrl !== undefined) video.musicAssetUrl = input.musicAssetUrl;
   if (input.outputVideoUrl !== undefined) video.outputVideoUrl = input.outputVideoUrl;
 
   if (input.sceneId) {
@@ -71,6 +85,7 @@ export async function PATCH(request: Request) {
     if (scene) {
       if (input.assetUploaded !== undefined) scene.assetUploaded = input.assetUploaded;
       if (input.assetName !== undefined) scene.assetName = input.assetName;
+      if (input.assetUrl !== undefined) scene.assetUrl = input.assetUrl;
       const allUploaded = video.scenes.every((s) => s.assetUploaded);
       if (allUploaded && video.status === "prompts_ready") {
         video.status = "assets_uploaded";

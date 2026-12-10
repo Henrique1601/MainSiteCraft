@@ -29,6 +29,7 @@ export const DarkScenePromptSchema = z.object({
   cameraNote: z.string(),
   assetUploaded: z.boolean().default(false),
   assetName: z.string().optional(),
+  assetUrl: z.string().optional(),
 });
 
 export type DarkScenePrompt = z.infer<typeof DarkScenePromptSchema>;
@@ -42,6 +43,8 @@ export const DarkVideoProjectSchema = z.object({
   hook: z.string(),
   script: z.string(),
   musicPrompt: z.string(),
+  musicAssetName: z.string().optional(),
+  musicAssetUrl: z.string().optional(),
   scenes: z.array(DarkScenePromptSchema),
   workerJobId: z.string().optional(),
   outputVideoUrl: z.string().optional(),
@@ -62,9 +65,12 @@ export const UpdateDarkVideoInputSchema = z.object({
   hook: z.string().optional(),
   script: z.string().optional(),
   musicPrompt: z.string().optional(),
+  musicAssetName: z.string().optional(),
+  musicAssetUrl: z.string().optional(),
   sceneId: z.string().optional(),
   assetUploaded: z.boolean().optional(),
   assetName: z.string().optional(),
+  assetUrl: z.string().optional(),
   queueForWorker: z.boolean().optional(),
   outputVideoUrl: z.string().optional(),
 });
@@ -91,6 +97,25 @@ export const WorkerJobActionSchema = z.object({
   workerHost: z.string().optional(),
   log: z.string().optional(),
   outputVideoUrl: z.string().optional(),
+});
+
+export const SiteItemSchema = z.object({
+  id: z.string(),
+  site: z.enum(["crm", "socialcraft"]),
+  title: z.string().min(2).max(140),
+  meta: z.string().max(160),
+  status: z.string().max(40),
+  syncedToRemote: z.boolean().default(false),
+  createdAt: z.string(),
+});
+
+export type SiteItem = z.infer<typeof SiteItemSchema>;
+
+export const CreateSiteItemInputSchema = z.object({
+  site: z.enum(["crm", "socialcraft"]),
+  title: z.string().min(2).max(140),
+  meta: z.string().max(160).default(""),
+  status: z.string().max(40).default("novo"),
 });
 
 export interface AgentStation {

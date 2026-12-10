@@ -193,6 +193,7 @@ export function SaasDashboard({
             site={connectors.crm}
             itemNoun="lead"
             defaultStatus="novo"
+            onRefresh={onRefresh}
           />
         )}
 
@@ -201,6 +202,7 @@ export function SaasDashboard({
             site={connectors.socialcraft}
             itemNoun="post"
             defaultStatus="rascunho"
+            onRefresh={onRefresh}
           />
         )}
       </div>
