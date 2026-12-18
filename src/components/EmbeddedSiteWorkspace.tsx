@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ExternalLink, Globe, LayoutList, Plus } from "lucide-react";
+import { ExternalLink, Globe, LayoutList, Plus, Trash2 } from "lucide-react";
 import type { SiteConnectorSummary } from "@/lib/schemas";
 
 interface EmbeddedSiteWorkspaceProps {
@@ -10,6 +10,8 @@ interface EmbeddedSiteWorkspaceProps {
   defaultStatus: string;
   onRefresh: () => Promise<void>;
 }
+
+const STATUS_OPTIONS = ["novo", "qualificado", "proposta", "agendado", "pronto", "concluído"];
 
 export function EmbeddedSiteWorkspace({
   site,
@@ -20,6 +22,7 @@ export function EmbeddedSiteWorkspace({
   const [mode, setMode] = useState<"panel" | "iframe">("panel");
   const [title, setTitle] = useState("");
   const [meta, setMeta] = useState("");
+  const [scheduledDate, setScheduledDate] = useState("");
   const [saving, setSaving] = useState(false);
 
   async function handleAddQuickItem(e: React.FormEvent) {
@@ -35,14 +38,30 @@ export function EmbeddedSiteWorkspace({
           title: title.trim(),
           meta: meta.trim(),
           status: defaultStatus,
+          scheduledDate: scheduledDate || undefined,
         }),
       });
       setTitle("");
       setMeta("");
+      setScheduledDate("");
       await onRefresh();
     } finally {
       setSaving(false);
     }
+  }
+
+  async function handleStatusChange(id: string, status: string) {
+    await fetch("/api/sites/items", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, status }),
+    });
+    await onRefresh();
+  }
+
+  async function handleDelete(id: string) {
+    await fetch(`/api/sites/items?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    await onRefresh();
   }
 
   return (
@@ -142,7 +161,7 @@ export function EmbeddedSiteWorkspace({
               placeholder={`Novo ${itemNoun}...`}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="min-w-[200px] flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-indigo-500 focus:outline-none"
+              className="min-w-[180px] flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-indigo-500 focus:outline-none"
               required
             />
             <input
@@ -150,7 +169,13 @@ export function EmbeddedSiteWorkspace({
               placeholder="Detalhes / Canal / Horário"
               value={meta}
               onChange={(e) => setMeta(e.target.value)}
-              className="min-w-[180px] flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-indigo-500 focus:outline-none"
+              className="min-w-[160px] flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-indigo-500 focus:outline-none"
+            />
+            <input
+              type="date"
+              value={scheduledDate}
+              onChange={(e) => setScheduledDate(e.target.value)}
+              className="rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 focus:border-indigo-500 focus:outline-none"
             />
             <button
               type="submit"
@@ -168,16 +193,45 @@ export function EmbeddedSiteWorkspace({
             </p>
             {site.recentItems.map((item, idx) => (
               <div
-                key={`${item.title}-${idx}`}
-                className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm"
+                key={item.id ?? `${item.title}-${idx}`}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm"
               >
                 <div className="min-w-0">
                   <p className="truncate font-medium text-zinc-100">{item.title}</p>
-                  <p className="truncate text-xs text-zinc-400">{item.meta}</p>
+                  <p className="truncate text-xs text-zinc-400">
+                    {item.meta}
+                    {item.scheduledDate ? ` · ${item.scheduledDate}` : ""}
+                  </p>
                 </div>
-                <span className="shrink-0 rounded-md bg-zinc-800 px-2.5 py-1 text-xs text-zinc-300">
-                  {item.status}
-                </span>
+                <div className="flex items-center gap-2">
+                  {item.id ? (
+                    <>
+                      <select
+                        value={item.status}
+                        onChange={(e) => void handleStatusChange(item.id!, e.target.value)}
+                        className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-200"
+                      >
+                        {STATUS_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => void handleDelete(item.id!)}
+                        className="rounded-md p-1 text-rose-400 hover:bg-zinc-900"
+                        title="Excluir item"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </>
+                  ) : (
+                    <span className="shrink-0 rounded-md bg-zinc-800 px-2.5 py-1 text-xs text-zinc-300">
+                      {item.status}
+                    </span>
+                  )}
+                </div>
               </div>
             ))}
           </div>

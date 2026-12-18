@@ -111,7 +111,10 @@ export async function POST(request: Request) {
 
   const assetUrl = `/api/dark/upload?key=${encodeURIComponent(key)}`;
 
-  if (kind === "music") {
+  if (kind === "output") {
+    video.outputVideoUrl = assetUrl;
+    video.status = "published";
+  } else if (kind === "music") {
     video.musicAssetName = file.name;
     video.musicAssetUrl = assetUrl;
   } else if (sceneId) {

@@ -20,10 +20,22 @@ export async function GET() {
 
   const crmLocal = store.siteItems
     .filter((i) => i.site === "crm")
-    .map((i) => ({ title: i.title, meta: i.meta, status: i.status }));
+    .map((i) => ({
+      id: i.id,
+      title: i.title,
+      meta: i.meta,
+      status: i.status,
+      scheduledDate: i.scheduledDate,
+    }));
   const socialLocal = store.siteItems
     .filter((i) => i.site === "socialcraft")
-    .map((i) => ({ title: i.title, meta: i.meta, status: i.status }));
+    .map((i) => ({
+      id: i.id,
+      title: i.title,
+      meta: i.meta,
+      status: i.status,
+      scheduledDate: i.scheduledDate,
+    }));
 
   crm.recentItems = [...crmLocal, ...crm.recentItems].slice(0, 8);
   socialcraft.recentItems = [...socialLocal, ...socialcraft.recentItems].slice(0, 8);

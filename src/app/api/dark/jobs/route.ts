@@ -24,8 +24,13 @@ export async function GET(request: Request) {
       ...job,
       videoAssets: video
         ? {
+            title: video.title,
+            niche: video.niche,
+            platform: video.platform,
+            hook: video.hook,
             musicAssetUrl: video.musicAssetUrl,
             scenes: video.scenes.map((s) => ({
+              id: s.id,
               sceneNumber: s.sceneNumber,
               assetUrl: s.assetUrl,
               assetName: s.assetName,

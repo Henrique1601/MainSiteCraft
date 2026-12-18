@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { isAuthorizedSession } from "@/lib/auth";
+import { isAuthorizedSession, isAuthorizedWorkerOrSession, SESSION_COOKIE_NAME } from "@/lib/auth";
+import { cookies } from "next/headers";
 import {
   CreateDarkVideoInputSchema,
   UpdateDarkVideoInputSchema,
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const { title, niche, platform } = parsed.data;
+  const { title, niche, platform, scheduledDate } = parsed.data;
   const generated = buildGeneratedDarkAssets(title, niche, platform);
   const now = new Date().toISOString();
 
@@ -40,6 +41,7 @@ export async function POST(request: Request) {
     niche,
     platform,
     status: "prompts_ready",
+    scheduledDate,
     ...generated,
     updatedAt: now,
   };
@@ -52,7 +54,8 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  if (!(await isAuthorizedSession())) {
+  const cookieStore = await cookies();
+  if (!isAuthorizedWorkerOrSession(request, cookieStore.get(SESSION_COOKIE_NAME)?.value)) {
     return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   }
 
@@ -79,10 +82,14 @@ export async function PATCH(request: Request) {
   if (input.musicAssetName !== undefined) video.musicAssetName = input.musicAssetName;
   if (input.musicAssetUrl !== undefined) video.musicAssetUrl = input.musicAssetUrl;
   if (input.outputVideoUrl !== undefined) video.outputVideoUrl = input.outputVideoUrl;
+  if (input.scheduledDate !== undefined) video.scheduledDate = input.scheduledDate;
 
   if (input.sceneId) {
     const scene = video.scenes.find((s) => s.id === input.sceneId);
     if (scene) {
+      if (input.visualPromptForFlow !== undefined) {
+        scene.visualPromptForFlow = input.visualPromptForFlow;
+      }
       if (input.assetUploaded !== undefined) scene.assetUploaded = input.assetUploaded;
       if (input.assetName !== undefined) scene.assetName = input.assetName;
       if (input.assetUrl !== undefined) scene.assetUrl = input.assetUrl;
@@ -94,22 +101,46 @@ export async function PATCH(request: Request) {
   }
 
   if (input.queueForWorker) {
+    const taskType = input.taskType ?? "assemble_ffmpeg";
     const job: WorkerJob = {
       id: `job-${Date.now().toString(36)}`,
       videoId: video.id,
       videoTitle: video.title,
-      taskType: "assemble_ffmpeg",
+      taskType,
       status: "pending",
-      log: "Enviado para a fila do Worker local.",
+      log:
+        taskType === "generate_ai_script"
+          ? "Aguardando Ollama local gerar roteiro e prompts."
+          : "Enviado para a fila de montagem FFmpeg.",
       updatedAt: new Date().toISOString(),
     };
     store.jobs.unshift(job);
     video.workerJobId = job.id;
-    video.status = "worker_queued";
+    if (taskType === "assemble_ffmpeg") {
+      video.status = "worker_queued";
+    }
   }
 
   video.updatedAt = new Date().toISOString();
   await writeStore(store);
 
   return NextResponse.json({ video, jobs: store.jobs });
+}
+
+export async function DELETE(request: Request) {
+  if (!(await isAuthorizedSession())) {
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+  }
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get("id");
+  if (!id) {
+    return NextResponse.json({ error: "id obrigatório" }, { status: 400 });
+  }
+
+  const store = await readStore();
+  store.videos = store.videos.filter((v) => v.id !== id);
+  store.jobs = store.jobs.filter((j) => j.videoId !== id);
+  await writeStore(store);
+
+  return NextResponse.json({ deleted: id });
 }

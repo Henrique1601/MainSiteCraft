@@ -48,6 +48,7 @@ export const DarkVideoProjectSchema = z.object({
   scenes: z.array(DarkScenePromptSchema),
   workerJobId: z.string().optional(),
   outputVideoUrl: z.string().optional(),
+  scheduledDate: z.string().optional(),
   updatedAt: z.string(),
 });
 
@@ -57,6 +58,7 @@ export const CreateDarkVideoInputSchema = z.object({
   title: z.string().min(2).max(120),
   niche: z.string().min(2).max(80),
   platform: DarkPlatformSchema.default("youtube_shorts"),
+  scheduledDate: z.string().optional(),
 });
 
 export const UpdateDarkVideoInputSchema = z.object({
@@ -68,11 +70,14 @@ export const UpdateDarkVideoInputSchema = z.object({
   musicAssetName: z.string().optional(),
   musicAssetUrl: z.string().optional(),
   sceneId: z.string().optional(),
+  visualPromptForFlow: z.string().optional(),
   assetUploaded: z.boolean().optional(),
   assetName: z.string().optional(),
   assetUrl: z.string().optional(),
   queueForWorker: z.boolean().optional(),
+  taskType: z.enum(["assemble_ffmpeg", "generate_ai_script"]).optional(),
   outputVideoUrl: z.string().optional(),
+  scheduledDate: z.string().optional(),
 });
 
 export const WorkerJobStatusSchema = z.enum(["pending", "claimed", "done", "failed"]);
@@ -82,7 +87,7 @@ export const WorkerJobSchema = z.object({
   id: z.string(),
   videoId: z.string(),
   videoTitle: z.string(),
-  taskType: z.enum(["assemble_ffmpeg", "add_captions", "publish"]),
+  taskType: z.enum(["assemble_ffmpeg", "generate_ai_script", "add_captions", "publish"]),
   status: WorkerJobStatusSchema,
   workerHost: z.string().optional(),
   log: z.string().optional(),
@@ -105,6 +110,7 @@ export const SiteItemSchema = z.object({
   title: z.string().min(2).max(140),
   meta: z.string().max(160),
   status: z.string().max(40),
+  scheduledDate: z.string().optional(),
   syncedToRemote: z.boolean().default(false),
   createdAt: z.string(),
 });
@@ -116,6 +122,13 @@ export const CreateSiteItemInputSchema = z.object({
   title: z.string().min(2).max(140),
   meta: z.string().max(160).default(""),
   status: z.string().max(40).default("novo"),
+  scheduledDate: z.string().optional(),
+});
+
+export const UpdateSiteItemInputSchema = z.object({
+  id: z.string(),
+  status: z.string().max(40).optional(),
+  scheduledDate: z.string().optional(),
 });
 
 export interface AgentStation {
@@ -136,5 +149,11 @@ export interface SiteConnectorSummary {
   source: "live" | "demo";
   url: string;
   metrics: { label: string; value: string }[];
-  recentItems: { title: string; meta: string; status: string }[];
+  recentItems: {
+    id?: string;
+    title: string;
+    meta: string;
+    status: string;
+    scheduledDate?: string;
+  }[];
 }

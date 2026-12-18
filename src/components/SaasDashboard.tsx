@@ -1,6 +1,6 @@
 "use client";
 
-import { Film, LayoutDashboard, Share2, Users } from "lucide-react";
+import { Calendar, Film, LayoutDashboard, Share2, Users } from "lucide-react";
 import type {
   DarkVideoProject,
   SiteConnectorSummary,
@@ -8,8 +8,9 @@ import type {
 } from "@/lib/schemas";
 import { DarkChannelStudio } from "./DarkChannelStudio";
 import { EmbeddedSiteWorkspace } from "./EmbeddedSiteWorkspace";
+import { UnifiedCalendar } from "./UnifiedCalendar";
 
-export type SaasSection = "overview" | "dark" | "crm" | "socialcraft";
+export type SaasSection = "overview" | "dark" | "crm" | "socialcraft" | "calendar";
 
 interface SaasDashboardProps {
   section: SaasSection;
@@ -99,6 +100,7 @@ export function SaasDashboard({
     { id: "dark", label: "Canal Dark", icon: Film },
     { id: "crm", label: "Prospector CRM", icon: Users },
     { id: "socialcraft", label: "SocialCraft", icon: Share2 },
+    { id: "calendar", label: "Calendário", icon: Calendar },
   ];
 
   const pendingJobs = jobs.filter((j) => j.status === "pending").length;
@@ -203,6 +205,14 @@ export function SaasDashboard({
             itemNoun="post"
             defaultStatus="rascunho"
             onRefresh={onRefresh}
+          />
+        )}
+
+        {section === "calendar" && (
+          <UnifiedCalendar
+            videos={videos}
+            connectors={connectors}
+            onOpenSection={(target) => onSelectSection(target)}
           />
         )}
       </div>

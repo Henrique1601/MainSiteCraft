@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { isAuthorizedSession } from "@/lib/auth";
-import { CreateSiteItemInputSchema, type SiteItem } from "@/lib/schemas";
+import {
+  CreateSiteItemInputSchema,
+  UpdateSiteItemInputSchema,
+  type SiteItem,
+} from "@/lib/schemas";
 import { readStore, writeStore } from "@/lib/store";
 
 async function tryForwardToRemote(item: SiteItem): Promise<boolean> {
@@ -57,6 +61,7 @@ export async function POST(request: Request) {
     title: parsed.data.title,
     meta: parsed.data.meta || "Criado pelo MainSiteCraft",
     status: parsed.data.status,
+    scheduledDate: parsed.data.scheduledDate || undefined,
     syncedToRemote: false,
     createdAt: new Date().toISOString(),
   };
@@ -68,4 +73,46 @@ export async function POST(request: Request) {
   await writeStore(store);
 
   return NextResponse.json({ item: newItem }, { status: 201 });
+}
+
+export async function PATCH(request: Request) {
+  if (!(await isAuthorizedSession())) {
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+  }
+
+  const body = await request.json().catch(() => null);
+  const parsed = UpdateSiteItemInputSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Dados inválidos" }, { status: 400 });
+  }
+
+  const store = await readStore();
+  const item = store.siteItems.find((i) => i.id === parsed.data.id);
+  if (!item) {
+    return NextResponse.json({ error: "Item não encontrado" }, { status: 404 });
+  }
+
+  if (parsed.data.status !== undefined) item.status = parsed.data.status;
+  if (parsed.data.scheduledDate !== undefined) item.scheduledDate = parsed.data.scheduledDate;
+  await writeStore(store);
+
+  return NextResponse.json({ item });
+}
+
+export async function DELETE(request: Request) {
+  if (!(await isAuthorizedSession())) {
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+  }
+
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get("id");
+  if (!id) {
+    return NextResponse.json({ error: "id obrigatório" }, { status: 400 });
+  }
+
+  const store = await readStore();
+  store.siteItems = store.siteItems.filter((i) => i.id !== id);
+  await writeStore(store);
+
+  return NextResponse.json({ deleted: id });
 }
